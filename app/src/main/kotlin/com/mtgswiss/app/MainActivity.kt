@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(vm: EventViewModel) {
+internal fun App(vm: EventViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val canGoBack = s.screen is Screen.Seating || s.screen is Screen.PlayerDetail || s.screen is Screen.Share
     BackHandler(enabled = canGoBack) { vm.back() }

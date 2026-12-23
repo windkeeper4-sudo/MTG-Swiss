@@ -14,8 +14,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +56,27 @@ fun PlayerScreen(s: AppState, playerId: String, vm: EventViewModel) {
     val rows = t.standings()
     val me = rows.firstOrNull { it.player.id == playerId } ?: return
     val rec = me.record
-    ScreenFrame(title = me.player.name, onBack = vm::back) {
+    val dropped = t.isDropped(playerId)
+    var confirmDrop by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    ScreenFrame(
+        title = me.player.name,
+        onBack = vm::back,
+        footer = if (t.isFinished) null else {
+            {
+                error?.let { Text(it, style = T.small.copy(color = C.neg)) }
+                if (dropped) Button("Bring ${me.player.name} back", { vm.undrop(playerId) }, ButtonKind.Secondary)
+                else Button("Drop from event", { confirmDrop = true }, ButtonKind.Secondary)
+            }
+        },
+    ) {
+        if (dropped) {
+            Text(
+                "Dropped. Their results still count, but they won't be paired in later rounds",
+                style = T.small.copy(color = C.accent),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -101,6 +127,27 @@ fun PlayerScreen(s: AppState, playerId: String, vm: EventViewModel) {
             )
         }
     }
+    if (confirmDrop) {
+        val inMatch = t.currentRound?.pairings?.any { !it.isReported && (it.playerOneId == playerId || it.playerTwoId == playerId) } == true
+        DropDialog(me.player.name, inMatch, onConfirm = { confirmDrop = false; error = vm.drop(playerId) }, onDismiss = { confirmDrop = false })
+    }
+}
+
+@Composable
+private fun DropDialog(name: String, inMatch: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Drop $name?") },
+        text = {
+            Text(
+                "$name won't be paired in later rounds. Their results so far still count." +
+                    if (inMatch) " Their match this round still needs a result." else ""
+            )
+        },
+        confirmButton = { TextButton(onConfirm) { Text("Drop") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        containerColor = C.card, titleContentColor = C.t1, textContentColor = C.t2,
+    )
 }
 
 @Composable

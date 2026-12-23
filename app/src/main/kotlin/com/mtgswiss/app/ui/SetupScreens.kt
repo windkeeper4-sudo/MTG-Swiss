@@ -1,6 +1,8 @@
 package com.mtgswiss.app.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +26,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +57,7 @@ import kotlin.math.sin
 @Composable
 fun SetupScreen(s: AppState, vm: EventViewModel) {
     var draft by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<String?>(null) }
     val count = s.selectedNames.size
     ScreenFrame(
         title = "Event setup",
@@ -103,21 +108,45 @@ fun SetupScreen(s: AppState, vm: EventViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (s.knownNames.isNotEmpty()) {
+                if (s.selectedNames.isNotEmpty()) {
+                    Text("Playing", style = T.small.copy(color = C.t3), modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (name in s.selectedNames) PlayerChip(name, selected = true, onClick = { vm.removeFromEvent(name) })
+                    }
+                }
+                val bench = s.knownNames.filter { it !in s.selectedNames }
+                if (bench.isNotEmpty()) {
                     Text("Regulars", style = T.small.copy(color = C.t3), modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (name in s.knownNames) PlayerChip(name, name in s.selectedNames) { vm.toggleName(name) }
+                        for (name in bench) PlayerChip(name, selected = false, onClick = { vm.toggleName(name) }, onLongClick = { deleting = name })
                     }
-                } else {
-                    Text("Type a name and press done. Names you add are kept for next time.", style = T.small.copy(color = C.t3), modifier = Modifier.padding(top = 12.dp))
                 }
+                Text(
+                    when {
+                        s.knownNames.isEmpty() -> "Type a name and press done. Names you add are kept for next time"
+                        else -> "Tap a name to move it in or out. Press and hold a regular to delete it"
+                    },
+                    style = T.small.copy(color = C.t3),
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
     }
+    deleting?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete $name?") },
+            text = { Text("$name will be removed from your regulars. You can add them again any time.") },
+            confirmButton = { TextButton({ vm.deleteRegular(name); deleting = null }) { Text("Delete") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+            containerColor = C.card, titleContentColor = C.t1, textContentColor = C.t2,
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlayerChip(name: String, selected: Boolean, onClick: () -> Unit) {
+private fun PlayerChip(name: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier
@@ -125,13 +154,13 @@ private fun PlayerChip(name: String, selected: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .background(if (selected) C.chip else Color.Transparent)
             .then(if (selected) Modifier else Modifier.border(1.dp, C.line, shape))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (selected) Icon(Ic.check, null, tint = C.onChip, modifier = Modifier.size(14.dp))
         Text(name, style = T.small.copy(fontSize = T.body.fontSize, color = if (selected) C.onChip else C.t2))
+        Icon(if (selected) Ic.close else Ic.plus, if (selected) "Remove $name" else "Add $name", tint = if (selected) C.onChip else C.t3, modifier = Modifier.size(14.dp))
     }
 }
 

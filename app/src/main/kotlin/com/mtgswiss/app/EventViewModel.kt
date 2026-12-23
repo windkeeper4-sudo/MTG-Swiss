@@ -48,6 +48,14 @@ class EventViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Takes a player out of this event. They stay in the regulars list. */
+    fun removeFromEvent(name: String) = update { it.copy(selectedNames = it.selectedNames - name) }
+
+    /** Deletes a name from the regulars list entirely. */
+    fun deleteRegular(name: String) = update {
+        it.copy(knownNames = it.knownNames - name, selectedNames = it.selectedNames - name, seating = it.seating - name)
+    }
+
     fun setRounds(r: Int) = update { it.copy(rounds = r) }
     fun setFormat(f: MatchFormat) = update { it.copy(format = f) }
 
@@ -103,6 +111,20 @@ class EventViewModel(app: Application) : AndroidViewModel(app) {
         if (!t.canPairNextRound) return@update s
         s.copy(tournament = t.pairNextRound(), clock = ClockState.startedAt(now()))
     }
+
+    /** Returns an error message, or null when the player was dropped. */
+    fun drop(playerId: String): String? {
+        val t = _state.value.tournament ?: return "No event running"
+        return try {
+            val next = t.drop(playerId)
+            update { it.copy(tournament = next) }
+            null
+        } catch (e: IllegalStateException) {
+            e.message
+        }
+    }
+
+    fun undrop(playerId: String) = update { s -> s.copy(tournament = s.tournament?.undrop(playerId)) }
 
     fun pauseClock() = update { it.copy(clock = it.clock.pause(now())) }
     fun resumeClock() = update { it.copy(clock = it.clock.resume(now())) }

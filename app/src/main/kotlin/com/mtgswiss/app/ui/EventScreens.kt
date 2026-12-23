@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,17 +86,32 @@ private fun RoundTab(s: AppState, t: Tournament, vm: EventViewModel, nav: @Compo
                 Text(if (clock.state is RoundClock.State.Running) "Matches" else "Still playing", style = T.small)
                 Text("${done.size}/${round.pairings.size} reported", style = T.small.copy(color = C.t3))
             }
-            for (p in open) ResultCard(t, round.number, p, vm, null)
+            // Keyed by table so that saving one result doesn't reset what's typed into the others.
+            for (p in open) key(round.number, p.table) { ResultCard(t, round.number, p, vm, null) }
             editing?.let { table ->
                 round.pairings.firstOrNull { it.table == table && it.isReported && !it.isBye }?.let { p ->
-                    ResultCard(t, round.number, p, vm) { editing = null }
+                    key(round.number, p.table, "edit") { ResultCard(t, round.number, p, vm) { editing = null } }
                 }
             }
-            if (done.isNotEmpty()) {
+            for (bye in round.pairings.filter { it.isBye }) {
+                Panel(padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+                    SpacedRow {
+                        Text(t.player(bye.playerOneId).name, style = T.body)
+                        Text("Bye", style = T.body.copy(color = C.accent, fontWeight = FontWeight.Medium))
+                    }
+                    Text(
+                        "Sits out this round and gets a match win, scored ${t.config.format.gamesToWin}–0",
+                        style = T.small.copy(color = C.t3),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            val played = done.filter { !it.isBye }
+            if (played.isNotEmpty()) {
                 Panel(padding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
-                    done.forEachIndexed { i, p ->
+                    played.forEachIndexed { i, p ->
                         if (i > 0) Divider()
-                        ReportedRow(t, p) { if (!p.isBye) editing = p.table }
+                        ReportedRow(t, p) { editing = p.table }
                     }
                 }
             }
@@ -278,7 +294,7 @@ private fun StandingsTab(s: AppState, t: Tournament, vm: EventViewModel, nav: @C
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "${s.eventTitle} · " + (if (t.isFinished) "final after ${t.config.rounds} rounds" else "after $reportedRounds of ${t.config.rounds} rounds") + ". Tap a name to see how it ranked",
+                "${s.eventTitle} · " + (if (t.isFinished) "final after ${t.config.rounds} rounds" else "after $reportedRounds of ${t.config.rounds} rounds") + ". Tap a name to see how it ranked or to drop a player",
                 style = T.small,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
@@ -295,7 +311,13 @@ private fun StandingsTab(s: AppState, t: Tournament, vm: EventViewModel, nav: @C
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${r.rank}", style = T.num.copy(fontSize = 14.sp, color = C.t3), modifier = Modifier.width(24.dp))
-                        Text(r.player.name, style = T.body.copy(fontSize = 14.sp), modifier = Modifier.weight(1f), maxLines = 1)
+                        val dropped = t.isDropped(r.player.id)
+                        Text(
+                            r.player.name + if (dropped) " · dropped" else "",
+                            style = T.body.copy(fontSize = 14.sp, color = if (dropped) C.t3 else C.t1),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                        )
                         Num("${r.matchPoints}", 36, C.t1)
                         Num(pct(r.opponentsMatchWinRate), 56)
                         Num(pct(r.gameWinRate), 52)

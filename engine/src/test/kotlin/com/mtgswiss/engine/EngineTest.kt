@@ -157,4 +157,35 @@ class EngineTest {
         val c = RoundClock().tick(3000).addTime(60)
         assertEquals(RoundClock.State.Running(60), c.state)
     }
+
+    @Test
+    fun droppedPlayerKeepsResultsButIsNotPairedAgain() {
+        var t = Tournament(EventConfig(), players(8)).pairNextRound()
+        t.rounds[0].pairings.forEach { t = t.report(1, it.playerOneId, MatchResult(2, 0)) }
+        t = t.drop("p5")
+        assertTrue(t.isDropped("p5"))
+        t = t.pairNextRound()
+        val r2 = t.rounds[1].pairings
+        assertTrue(r2.none { it.playerOneId == "p5" || it.playerTwoId == "p5" })
+        // Seven players left, so someone gets a bye, and the dropped player stays in the standings.
+        assertEquals(1, r2.count { it.isBye })
+        assertEquals(8, t.standings().size)
+        // p1 beat p5 in round 1, so p5 still counts toward p1's opponents.
+        val p1 = t.standings().first { it.player.id == "p1" }
+        assertTrue("p5" in p1.record.opponentIds)
+    }
+
+    @Test
+    fun droppedPlayerCanComeBackBeforeTheNextRound() {
+        var t = Tournament(EventConfig(), players(8)).pairNextRound()
+        t.rounds[0].pairings.forEach { t = t.report(1, it.playerOneId, MatchResult(2, 0)) }
+        t = t.drop("p5").undrop("p5").pairNextRound()
+        assertTrue(t.rounds[1].pairings.none { it.isBye })
+    }
+
+    @Test
+    fun cannotDropBelowTwoPlayers() {
+        val t = Tournament(EventConfig(playerCount = 4, rounds = 2), players(4)).drop("p1").drop("p2")
+        assertFailsWith<IllegalStateException> { t.drop("p3") }
+    }
 }

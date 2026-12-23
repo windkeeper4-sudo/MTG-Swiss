@@ -50,6 +50,7 @@ class Storage(context: Context) {
                 put("playerCount", t.config.playerCount)
                 put("rounds", t.config.rounds)
                 put("format", t.config.format.name)
+                put("dropped", JSONArray(t.droppedIds.toList()))
                 put("players", JSONArray(t.players.map { p -> JSONObject().put("id", p.id).put("name", p.name).put("seat", p.seat) }))
                 put("roundList", JSONArray(t.rounds.map { r ->
                     JSONObject().put("number", r.number).put("pairings", JSONArray(r.pairings.map { p ->
@@ -82,7 +83,8 @@ class Storage(context: Context) {
                     )
                 })
             }
-            Tournament(EventConfig(t.getInt("playerCount"), t.getInt("rounds"), MatchFormat.valueOf(t.getString("format"))), players, rounds)
+            val dropped = t.optJSONArray("dropped")?.strings()?.toSet() ?: emptySet()
+            Tournament(EventConfig(t.getInt("playerCount"), t.getInt("rounds"), MatchFormat.valueOf(t.getString("format"))), players, rounds, dropped)
         }
         val c = o.getJSONObject("clock")
         return AppState(
