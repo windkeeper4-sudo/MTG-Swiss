@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.SwissDraft" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+    </style>
+    <color name="page">#FF12141A</color>
+    <color name="accent">#FFF2B84B</color>
+</resources>
